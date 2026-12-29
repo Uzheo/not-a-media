@@ -1,0 +1,89 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Atelier Not A Media</title>
+<style>
+body{font:16px/1.5 monospace;max-width:640px;margin:auto;padding:14px;background:#fff;color:#000}
+h1,h2{text-transform:uppercase;border-bottom:6px solid #f50008}
+input,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:0 0 10px;border:2px solid #000;background:#fff;color:#000}
+textarea{min-height:240px}button{background:#000;color:#fff;font-weight:bold}.go{background:#f50008}
+#etat{position:sticky;top:0;background:#000;color:#fff;padding:8px}pre{background:#eee;padding:8px;white-space:pre-wrap}
+#apercu img{max-width:100%}#apercu mark{background:#000;color:#fff}#apercu .shout{background:#f50008;color:#fff;font-size:28px;padding:10px}#apercu .note,#apercu .tag{display:block;color:#f50008;font-style:italic}
+</style></head><body>
+<h1>Atelier</h1><p id="etat">Remplis la connexion une fois.</p>
+<details id="cnx"><summary>Connexion à GitHub</summary>
+<input id="depot" placeholder="pseudo/not-a-media"><input id="cle" type="password" placeholder="clé d’accès (github_pat_…)">
+<button id="garder">Garder sur cet appareil</button><button id="oublier">Oublier la clé</button></details>
+<h2>Article</h2>
+<input id="titre" placeholder="Titre">
+<label>Image de couverture<input id="img" type="file" accept="image/*"></label>
+<pre>## Sous-titre
+!! grande phrase sur fond rouge
+> note au marqueur
+~ petite phrase rouge
+- élément de liste
+==texte surligné==</pre>
+<textarea id="texte" placeholder="Ton article"></textarea>
+<textarea id="sources" style="min-height:80px" placeholder="Sources, une par ligne"></textarea>
+<button id="voir">Aperçu</button><div id="apercu"></div>
+<button class="go" id="publier">Publier l’article</button>
+<div id="arts"></div>
+<h2>Dernières sorties</h2>
+<input id="video" placeholder="Lien de la dernière vidéo">
+<input id="interview" placeholder="Lien de la dernière interview">
+<input id="playlist" placeholder="Lien de la dernière playlist">
+<button class="go" id="liens">Mettre à jour les liens</button>
+<script src="rendu.js"></script>
+<script>
+const $=i=>document.getElementById(i),dire=t=>$('etat').textContent=t;
+let edition=null;
+$('depot').value=localStorage.getItem('depot')||'';$('cle').value=localStorage.getItem('cle')||'';$('cnx').open=!$('cle').value;
+const b64=s=>btoa(Array.from(new TextEncoder().encode(s),c=>String.fromCharCode(c)).join(''));
+async function api(chemin,opt={}){
+  const r=await fetch(`https://api.github.com/repos/${$('depot').value.trim()}/contents/${chemin}`,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+$('cle').value.trim(),Accept:'application/vnd.github+json'}});
+  if(r.status==404&&!opt.method)return null;
+  if(!r.ok)throw Error('GitHub a répondu '+r.status+' : vérifie le dépôt et la clé');
+  return r.json();
+}
+async function lire(){
+  const f=await api('contenu.json');
+  if(!f)return{c:{articles:[],liens:{}}};
+  const octets=Uint8Array.from(atob(f.content.replace(/\n/g,'')),x=>x.charCodeAt(0));
+  return{c:JSON.parse(new TextDecoder().decode(octets)),sha:f.sha};
+}
+const ecrire=(chemin,contenu,sha)=>api(chemin,{method:'PUT',body:JSON.stringify({message:'Atelier : '+chemin,content:contenu,sha})});
+async function changer(fn){
+  const {c,sha}=await lire();await fn(c);
+  await ecrire('contenu.json',b64(JSON.stringify(c,null,1)),sha);
+  montrer(c);dire('Publié. Le site se met à jour d’ici quelques minutes.');
+}
+function montrer(c){
+  for(const k of ['video','interview','playlist'])if(!$(k).value)$(k).value=c.liens[k]||'';
+  $('arts').replaceChildren(...c.articles.map(a=>{const d=el('div'),m=el('button','Modifier : '+a.titre),s=el('button','Supprimer : '+a.titre);
+    m.onclick=()=>{edition=a;for(const k of ['titre','texte','sources'])$(k).value=a[k]||'';$('titre').scrollIntoView()};
+    s.onclick=()=>{if(confirm('Supprimer cet article ?'))faire(()=>changer(x=>{x.articles=x.articles.filter(y=>y.id!=a.id)}))};
+    d.append(m,s);return d}));
+}
+async function faire(fn){
+  const bs=document.querySelectorAll('button');bs.forEach(b=>b.disabled=true);dire('En cours…');
+  try{await fn()}catch(e){dire('Échec : '+e.message)}
+  bs.forEach(b=>b.disabled=false);
+}
+async function reduire(f){
+  const i=await createImageBitmap(f),k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');
+  c.width=i.width*k;c.height=i.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.82).split(',')[1];
+}
+const saisie=()=>({titre:$('titre').value.trim(),texte:$('texte').value,sources:$('sources').value});
+$('voir').onclick=()=>{const m=rendre({id:'x',...saisie()});m.hidden=false;m.querySelector('.chip').remove();$('apercu').replaceChildren(m)};
+$('publier').onclick=()=>faire(async()=>{
+  const a=saisie();if(!a.titre||!a.texte.trim())throw Error('il faut un titre et un texte');
+  a.id=edition?edition.id:'a-'+Date.now();a.image=edition?edition.image:'';
+  const f=$('img').files[0];
+  if(f){a.image=`img-${a.id}-${Date.now()}.jpg`;await ecrire(a.image,await reduire(f))}
+  await changer(c=>{const n=c.articles.findIndex(y=>y.id==a.id);n<0?c.articles.push(a):c.articles[n]=a});
+  edition=null;for(const k of ['titre','texte','sources','img'])$(k).value='';$('apercu').replaceChildren();
+});
+$('liens').onclick=()=>faire(()=>changer(c=>{for(const k of ['video','interview','playlist']){const v=$(k).value.trim();if(v&&!v.startsWith('https://'))throw Error('un lien doit commencer par https://');c.liens[k]=v}}));
+const charger=()=>faire(async()=>{montrer((await lire()).c);dire('Connecté.')});
+$('garder').onclick=()=>{localStorage.setItem('depot',$('depot').value.trim());localStorage.setItem('cle',$('cle').value.trim());charger()};
+$('oublier').onclick=()=>{localStorage.removeItem('cle');$('cle').value='';dire('Clé oubliée.')};
+if($('cle').value)charger();
+</script></body></html>

@@ -150,8 +150,26 @@ footer a:before{content:"✕ ";color:var(--r)}footer a:nth-of-type(even){transfo
 <main class="page" id="confidentialite" hidden><h1 class="titre">Confidentialité</h1><article class="paper sheet"><p>Ce site n’a ni compte, ni formulaire, ni outil de mesure d’audience.</p><p>Il est hébergé par GitHub Pages, qui peut enregistrer l’adresse IP des visiteurs pour des raisons de sécurité. Les polices sont chargées depuis Google Fonts, qui reçoit aussi cette adresse.</p><p>La miniature de la vidéo est chargée depuis les serveurs de YouTube (i.ytimg.com), qui reçoivent donc l’adresse IP des visiteurs.</p><p>Les liens vers YouTube, Instagram, TikTok, Spotify et Linktree mènent à des services qui ont leurs propres règles.</p><p>Contact pour tes droits sur tes données : <a href="mailto:not.a.media.vf@gmail.com">not.a.media.vf@gmail.com</a></p></article></main>
 <footer><div><h3>Pages</h3><a href="#une">La une</a><a href="#articles">Articles</a><a href="#videos">Vidéos</a><a href="#interviews">Interviews</a><a href="#playlist">Playlist</a><a href="#a-propos">À propos</a></div><div><h3>Réseaux</h3><a class="" href="https://www.instagram.com/not.a_media?cnvx=NTQzYzVtcHB6ajQy" target="_blank" rel="noopener">Instagram</a><a class="" href="https://www.tiktok.com/@not.a.media?_r=1&amp;_t=ZG-9CbkH2Ap6X3" target="_blank" rel="noopener">TikTok</a><a class="" href="https://youtube.com/@not.a.media_tv?si=OlfvIQP3cSIl7tte" target="_blank" rel="noopener">YouTube</a><a class="" href="https://linktr.ee/not.a.media?utm_source=linktree_profile_share&amp;ltsid=917211fa-e4cf-4e54-aacc-fd084680e630" target="_blank" rel="noopener">Linktree</a></div><div><h3>Légal</h3><a href="#mentions">Mentions légales</a><a href="#confidentialite">Politique de confidentialité</a></div></footer>
 <script>
-const pages=[...document.querySelectorAll('.page')];
+let pages=[...document.querySelectorAll('.page')];
 for(const a of document.querySelectorAll('.art')){const l=document.createElement('a'),h=document.createElement('h2');l.className='paper torn lien';l.href='#'+a.id;h.textContent=a.dataset.titre;l.append(h);document.getElementById('liste').append(l)}
 const show=()=>{const id=location.hash.slice(1),p=pages.find(x=>x.id==id)||pages[0];pages.forEach(x=>x.hidden=x!=p);const cur=p.classList.contains('art')?'articles':p.id;document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash=='#'+cur));scrollTo(0,0)};
 addEventListener('hashchange',show);show();
-</script></body></html>
+</script><script src="rendu.js"></script>
+<script>
+(async()=>{
+  let c;try{const r=await fetch('contenu.json',{cache:'no-store'});if(!r.ok)return;c=await r.json()}catch(e){return}
+  const liste=document.getElementById('liste');
+  for(const a of c.articles||[]){
+    document.querySelector('footer').before(rendre(a));
+    const l=el('a','','paper torn lien');l.href='#'+a.id;l.append(el('h2',a.titre));liste.prepend(l);
+  }
+  const der=(c.articles||[]).at(-1),p1=document.querySelector('.p1');
+  if(der){p1.href='#'+der.id;const v=der.image?el('img'):el('h2',der.titre);if(der.image){v.src=der.image;v.alt=der.titre}p1.replaceChildren(el('h3','Dernier article'),v,el('span','à lire →','tag'))}
+  const L=c.liens||{},mettre=(sel,u)=>{if(u&&u.startsWith('https://'))document.querySelectorAll(sel).forEach(a=>a.href=u)};
+  mettre('.p2, .k7 a',L.interview);mettre('.p4, #playlist a',L.playlist);mettre('.p3, .tv a',L.video);
+  const id=L.video&&ytId(L.video);
+  if(id)document.querySelectorAll('.mini').forEach(m=>{const i=el('img');i.src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';i.alt='Miniature de la dernière vidéo';i.onerror=()=>i.remove();m.querySelector('img')?.remove();m.append(i)});
+  pages=[...document.querySelectorAll('.page')];show();
+})();
+</script>
+</body></html>
