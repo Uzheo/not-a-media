@@ -166,9 +166,17 @@ addEventListener('hashchange',show);show();
   const der=(c.articles||[]).at(-1),p1=document.querySelector('.p1');
   if(der){p1.href='#'+der.id;const v=der.image?el('img'):el('h2',der.titre);if(der.image){v.src=der.image;v.alt=der.titre}p1.replaceChildren(el('h3','Dernier article'),v,el('span','à lire →','tag'))}
   const L=c.liens||{},mettre=(sel,u)=>{if(u&&u.startsWith('https://'))document.querySelectorAll(sel).forEach(a=>a.href=u)};
-  mettre('.p2, .k7 a',L.interview);mettre('.p4, #playlist a',L.playlist);mettre('.p3, .tv a',L.video);
-  const id=L.video&&ytId(L.video);
-  if(id)document.querySelectorAll('.mini').forEach(m=>{const i=el('img');i.src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';i.alt='Miniature de la dernière vidéo';i.onerror=()=>i.remove();m.querySelector('img')?.remove();m.append(i)});
+  mettre('.p4, #playlist a',L.playlist);
+  const lien=(u,txt)=>{const a=el('a',txt);if(u.startsWith('https://'))a.href=u;a.target='_blank';a.rel='noopener';return a};
+  const mini=(u,titre)=>{const d=el('div','','mini'),id=ytId(u);d.append(el('span','▶ '+titre));if(id){const i=el('img');i.src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';i.alt=titre;i.onerror=()=>i.remove();d.append(i)}return d};
+  const V=listeDe(c,'videos'),I=listeDe(c,'interviews');
+  const zv=document.getElementById('videos'),zi=document.getElementById('interviews');
+  zv.querySelectorAll('.tv').forEach(x=>x.remove());zi.querySelectorAll('.k7').forEach(x=>x.remove());
+  for(const v of V){const d=el('div','','paper tape tv'),a=lien(v.lien);a.append(mini(v.lien,v.titre));d.append(a,el('p',v.titre));zv.querySelector('.chip').before(d)}
+  for(const v of I){const d=el('div','','paper k7'),e=el('div','','etiq'),f=el('div','','fen');e.append(el('h3',v.titre),lien(v.lien,'Écouter la cassette →'));f.append(el('i'),el('b'),el('i'));d.append(e,f);zi.append(d)}
+  const p2=document.querySelector('.p2'),p3=document.querySelector('.p3');
+  p2.href=I[0]?I[0].lien:'#interviews';p3.href=V[0]?V[0].lien:'#videos';
+  p3.querySelector('.mini')?.remove();if(V[0])p3.querySelector('h2').after(mini(V[0].lien,V[0].titre));
   pages=[...document.querySelectorAll('.page')];show();
 })();
 </script>

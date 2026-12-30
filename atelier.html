@@ -5,7 +5,7 @@ h1,h2{text-transform:uppercase;border-bottom:6px solid #f50008}
 input,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:0 0 10px;border:2px solid #000;background:#fff;color:#000}
 textarea{min-height:240px}button{background:#000;color:#fff;font-weight:bold}.go{background:#f50008}
 #etat{position:sticky;top:0;background:#000;color:#fff;padding:8px}pre{background:#eee;padding:8px;white-space:pre-wrap}
-#apercu img{max-width:100%}#apercu mark{background:#000;color:#fff}#apercu .shout{background:#f50008;color:#fff;font-size:28px;padding:10px}#apercu .note,#apercu .tag{display:block;color:#f50008;font-style:italic}
+#apercu{width:100%;height:70vh;border:2px solid #000}
 </style></head><body>
 <h1>Atelier</h1><p id="etat">Remplis la connexion une fois.</p>
 <details id="cnx"><summary>Connexion à GitHub</summary>
@@ -22,18 +22,16 @@ textarea{min-height:240px}button{background:#000;color:#fff;font-weight:bold}.go
 ==texte surligné==</pre>
 <textarea id="texte" placeholder="Ton article"></textarea>
 <textarea id="sources" style="min-height:80px" placeholder="Sources, une par ligne"></textarea>
-<button id="voir">Aperçu</button><div id="apercu"></div>
+<button id="voir">Aperçu</button><iframe id="apercu" title="Aperçu" hidden></iframe>
 <button class="go" id="publier">Publier l’article</button>
 <div id="arts"></div>
-<h2>Dernières sorties</h2>
-<input id="video" placeholder="Lien de la dernière vidéo">
-<input id="interview" placeholder="Lien de la dernière interview">
-<input id="playlist" placeholder="Lien de la dernière playlist">
-<button class="go" id="liens">Mettre à jour les liens</button>
+<h2>Onglet Vidéos</h2><input id="videos-titre" placeholder="Titre"><input id="videos-lien" placeholder="Lien https://…"><label>Date de sortie<input id="videos-date" type="date"></label><button class="go" id="videos-ok">Enregistrer</button><div id="videos-liste"></div>
+<h2>Onglet Interviews</h2><input id="interviews-titre" placeholder="Titre"><input id="interviews-lien" placeholder="Lien https://…"><label>Date de sortie<input id="interviews-date" type="date"></label><button class="go" id="interviews-ok">Enregistrer</button><div id="interviews-liste"></div>
+<h2>Playlist</h2><input id="playlist" placeholder="Lien de la dernière playlist"><button class="go" id="liens">Mettre à jour la playlist</button>
 <script src="rendu.js"></script>
 <script>
 const $=i=>document.getElementById(i),dire=t=>$('etat').textContent=t;
-let edition=null;
+let edition=null;const choix={};
 $('depot').value=localStorage.getItem('depot')||'';$('cle').value=localStorage.getItem('cle')||'';$('cnx').open=!$('cle').value;
 const b64=s=>btoa(Array.from(new TextEncoder().encode(s),c=>String.fromCharCode(c)).join(''));
 async function api(chemin,opt={}){
@@ -55,7 +53,11 @@ async function changer(fn){
   montrer(c);dire('Publié. Le site se met à jour d’ici quelques minutes.');
 }
 function montrer(c){
-  for(const k of ['video','interview','playlist'])if(!$(k).value)$(k).value=c.liens[k]||'';
+  if(!$('playlist').value)$('playlist').value=c.liens.playlist||'';
+  for(const t of ['videos','interviews'])$(t+'-liste').replaceChildren(...listeDe(c,t).map(v=>{const d=el('div'),m=el('button','Modifier : '+v.titre),s=el('button','Supprimer : '+v.titre);
+    m.onclick=()=>{choix[t]=v.id;for(const k of ['titre','lien','date'])$(t+'-'+k).value=v[k]||'';$(t+'-titre').scrollIntoView()};
+    s.onclick=()=>{if(confirm('Retirer du site ?'))faire(()=>changer(x=>{x[t]=listeDe(x,t).filter(y=>y.id!=v.id)}))};
+    d.append(m,s);return d}));
   $('arts').replaceChildren(...c.articles.map(a=>{const d=el('div'),m=el('button','Modifier : '+a.titre),s=el('button','Supprimer : '+a.titre);
     m.onclick=()=>{edition=a;for(const k of ['titre','texte','sources'])$(k).value=a[k]||'';$('titre').scrollIntoView()};
     s.onclick=()=>{if(confirm('Supprimer cet article ?'))faire(()=>changer(x=>{x.articles=x.articles.filter(y=>y.id!=a.id)}))};
@@ -72,16 +74,31 @@ async function reduire(f){
   return c.toDataURL('image/jpeg',.82).split(',')[1];
 }
 const saisie=()=>({titre:$('titre').value.trim(),texte:$('texte').value,sources:$('sources').value});
-$('voir').onclick=()=>{const m=rendre({id:'x',...saisie()});m.hidden=false;m.querySelector('.chip').remove();$('apercu').replaceChildren(m)};
+$('voir').onclick=()=>faire(async()=>{
+  let site='';
+  try{const r=await fetch('index.html',{cache:'no-store'});if(r.ok)site=await r.text()}catch(e){}
+  const trouve=site.match(/<style>[\s\S]*?<\/style>/);
+  const styles=trouve?(site.match(/<link href="https:\/\/fonts[^>]*>/)||[''])[0]+trouve[0]
+    :'<style>body{font:17px monospace;padding:12px}img{max-width:100%}h1,.note,.tag{color:#f50008}h2,mark{background:#000;color:#fff}.shout{background:#f50008;color:#fff;font-size:32px;padding:12px}.note{display:block;font-style:italic;margin-left:20%}</style>';
+  const m=rendre({id:'x',...saisie()});m.hidden=false;m.querySelector('.chip').remove();
+  $('apercu').srcdoc='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'+styles+'<body>'+m.outerHTML;
+  $('apercu').hidden=false;dire(trouve?'Aperçu prêt.':'Aperçu simplifié : index.html introuvable à côté de l’atelier.');
+});
 $('publier').onclick=()=>faire(async()=>{
   const a=saisie();if(!a.titre||!a.texte.trim())throw Error('il faut un titre et un texte');
   a.id=edition?edition.id:'a-'+Date.now();a.image=edition?edition.image:'';
   const f=$('img').files[0];
   if(f){a.image=`img-${a.id}-${Date.now()}.jpg`;await ecrire(a.image,await reduire(f))}
   await changer(c=>{const n=c.articles.findIndex(y=>y.id==a.id);n<0?c.articles.push(a):c.articles[n]=a});
-  edition=null;for(const k of ['titre','texte','sources','img'])$(k).value='';$('apercu').replaceChildren();
+  edition=null;for(const k of ['titre','texte','sources','img'])$(k).value='';$('apercu').hidden=true;
 });
-$('liens').onclick=()=>faire(()=>changer(c=>{for(const k of ['video','interview','playlist']){const v=$(k).value.trim();if(v&&!v.startsWith('https://'))throw Error('un lien doit commencer par https://');c.liens[k]=v}}));
+$('liens').onclick=()=>faire(()=>changer(c=>{const v=$('playlist').value.trim();if(!v.startsWith('https://'))throw Error('le lien doit commencer par https://');c.liens.playlist=v}));
+for(const t of ['videos','interviews'])$(t+'-ok').onclick=()=>faire(async()=>{
+  const v={id:choix[t]||'m'+Date.now(),titre:$(t+'-titre').value.trim(),lien:$(t+'-lien').value.trim(),date:$(t+'-date').value};
+  if(!v.titre||!v.lien.startsWith('https://'))throw Error('il faut un titre et un lien en https://');
+  await changer(c=>{c[t]=[...listeDe(c,t).filter(y=>y.id!=v.id),v]});
+  delete choix[t];for(const k of ['titre','lien','date'])$(t+'-'+k).value='';
+});
 const charger=()=>faire(async()=>{montrer((await lire()).c);dire('Connecté.')});
 $('garder').onclick=()=>{localStorage.setItem('depot',$('depot').value.trim());localStorage.setItem('cle',$('cle').value.trim());charger()};
 $('oublier').onclick=()=>{localStorage.removeItem('cle');$('cle').value='';dire('Clé oubliée.')};

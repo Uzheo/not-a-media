@@ -9,12 +9,14 @@ function rendre(a){
   let liste=null;
   for(const brut of a.texte.split('\n')){
     const l=brut.trim();
-    if(l.startsWith('- ')){if(!liste){liste=el('ul');art.append(liste)}liste.append(el('li',l.slice(2)));continue}
+    const puce=l.match(/^[-–—•]\s*(.*)/);
+    if(puce){if(!liste){liste=el('ul');art.append(liste)}liste.append(el('li',puce[1]));continue}
     liste=null;if(!l)continue;
-    if(l.startsWith('## '))art.append(el('h2',l.slice(3)));
-    else if(l.startsWith('!! '))art.append(el('div',l.slice(3),'shout'));
-    else if(l.startsWith('> '))art.append(el('span',l.slice(2),'note'));
-    else if(l.startsWith('~ '))art.append(el('p',l.slice(2),'tag'));
+    const [,s,t]=l.match(/^(##|!!|>|›|»|~)?\s*(.*)/);
+    if(s=='##')art.append(el('h2',t));
+    else if(s=='!!')art.append(el('div',t,'shout'));
+    else if(s=='~')art.append(el('p',t,'tag'));
+    else if(s)art.append(el('span',t,'note'));
     else art.append(el('p',l));
   }
   const src=(a.sources||'').split('\n').filter(x=>x.trim());
@@ -22,3 +24,9 @@ function rendre(a){
   return m;
 }
 const ytId=u=>(u.match(/(?:youtu\.be\/|[?&]v=|shorts\/)([\w-]{11})/)||[])[1];
+// Vidéos et interviews : la plus récente en premier
+const DEPART='https://youtu.be/0f9-5GBGFns?si=mlWFggJzr5hp3FPa';
+function listeDe(c,type){
+  const l=c[type]||[{id:'depart',titre:type=='videos'?'Vidéo':'Interview',lien:(c.liens||{})[type.slice(0,-1)]||DEPART,date:''}];
+  return [...l].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+}
